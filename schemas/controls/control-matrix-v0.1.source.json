@@ -1,0 +1,38 @@
+{
+  "framework_name": "traceable-control-matrix",
+  "framework_version": "v0.1",
+  "created_at": "2026-09-22T00:00:00Z",
+  "owner": "HUMMBL, LLC",
+  "status": "candidate",
+  "description": "Traceable control matrix: 9 HUMMBL governance primitives mapped to NIST AI RMF, NIST SSDF SP 800-218, NIST SP 800-53, CMMC 2.0, ISO 42001, EU AI Act \u2014 with implementation, test, result, and evidence chain per REQUIREMENT->CONTROL->IMPLEMENTATION->TEST->RESULT->EVIDENCE.",
+  "primitives": [
+    "admission_receipt",
+    "agent_attribution_evidence",
+    "circuit_breaker",
+    "kill_switch",
+    "receipt",
+    "recovery_policy",
+    "review_independence",
+    "tool_contract",
+    "trace_contract"
+  ],
+  "frameworks": [
+    "nist-ai-rmf",
+    "nist-ssdf-800-218",
+    "nist-800-53",
+    "cmmc-2.0",
+    "iso-42001",
+    "eu-ai-act"
+  ],
+  "implementation_snapshot": {
+    "hummbl-governance": "86d70b3dfe409d95750981f94f2754dc7f6b0b55",
+    "hummbl-bus": "085e19612b834cae0e8200deba587718ee0f5ad9",
+    "test_evidence": "air-gap execution receipt 2026-09-22 (hummbl-compliance PR #14); 3496+734 tests green"
+  },
+  "row_count": 53,
+  "do_not_infer": [
+    "Do not infer compliance certification from this matrix",
+    "Do not infer framework coverage is complete \u2014 mappings are conservative 'partial' unless directly evidenced",
+    "Do not infer applicability independent of deployment role, jurisdiction, and scope"
+  ]
+}
