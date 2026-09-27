@@ -1,0 +1,157 @@
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from hummbl_compliance import (
+    Crosswalk,
+    analyze_fleet,
+    analyze_repo,
+    render_json,
+    render_markdown,
+)
+
+FIXTURE = ROOT / "tests" / "fixtures" / "crosswalk.jsonl"
+# Real fleet crosswalk — used when the sibling checkout is present, skipped otherwise.
+REAL_CROSSWALK = Path.home() / "PROJECTS" / "hummbl-framework-crosswalks" / "frameworks" / "agent-authorization" / "v0.1" / "crosswalk.jsonl"
+CROSSWALK = REAL_CROSSWALK if REAL_CROSSWALK.is_file() else FIXTURE
+
+
+def make_repo(root: Path, name: str, *, ci: bool = False, tests: bool = False) -> Path:
+    repo = root / name
+    (repo / ".git").mkdir(parents=True)
+    (repo / "LICENSE").write_text("MIT\n", encoding="utf-8")
+    (repo / "SECURITY.md").write_text("# Security\n", encoding="utf-8")
+    (repo / "AGENTS.md").write_text("# Agents\n", encoding="utf-8")
+    (repo / ".gitattributes").write_text("* text=auto\n", encoding="utf-8")
+    if ci:
+        wf = repo / ".github" / "workflows"
+        wf.mkdir(parents=True)
+        (wf / "ci.yml").write_text("name: ci\non: [push]\njobs:\n  test:\n    runs-on: [self-hosted]\n", encoding="utf-8")
+        (wf / "sbom.yml").write_text("name: sbom\n# syft sbom generation\n", encoding="utf-8")
+    if tests:
+        (repo / "tests").mkdir()
+        (repo / "tests" / "test_ok.py").write_text("def test_ok(): pass\n", encoding="utf-8")
+    return repo
+
+
+class TestCrosswalkEngine(unittest.TestCase):
+    def test_loads_fixture_crosswalk(self):
+        cw = Crosswalk.load(FIXTURE)
+        self.assertEqual(len(cw.rows), 4)
+        self.assertEqual(len(cw.source_refs()), 4)  # 4 distinct source frameworks
+
+    @unittest.skipUnless(REAL_CROSSWALK.is_file(), "hummbl-framework-crosswalks checkout absent")
+    def test_loads_real_crosswalk(self):
+        cw = Crosswalk.load(REAL_CROSSWALK)
+        self.assertGreaterEqual(len(cw.rows), 10)
+        self.assertGreaterEqual(len(cw.source_refs()), 4)
+        self.assertEqual(cw.framework_name, "agent-authorization")
+
+    def test_gap_rows_and_primitives(self):
+        cw = Crosswalk.load(FIXTURE)
+        # fx-0001 (partial+gap), fx-0003 (partial+gap), fx-0004 (conflict+gap) have gaps; fx-0002 is full
+        self.assertEqual(len(cw.gaps()), 3)
+        self.assertIn("tool_contract", cw.primitives())
+        self.assertEqual(len(cw.for_primitive("admission_receipt")), 2)
+
+    def test_bad_jsonl_raises(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "crosswalk.jsonl"
+            bad.write_text('{"row_id":"ok"}\nnot json\n', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                Crosswalk.load(bad)
+
+    def test_summary(self):
+        s = Crosswalk.load(FIXTURE).summary()
+        self.assertEqual(s["rows"], 4)
+        self.assertEqual(s["gaps"], 3)
+        self.assertEqual(s["mapping_types"].get("full"), 1)
+
+
+class TestGapAnalyzer(unittest.TestCase):
+    def test_full_repo_coverage(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "good-repo", ci=True, tests=True)
+            a = analyze_repo(repo)
+            present = {c.control for c in a.controls if c.present}
+            for expected in ("license", "security_policy", "agent_instructions", "gitattributes", "ci_workflows", "test_suite", "sbom_in_ci"):
+                self.assertIn(expected, present)
+
+    def test_sparse_repo_reports_gaps(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "sparse-repo")
+            a = analyze_repo(repo)
+            gaps = {c.control for c in a.gaps}
+            self.assertIn("ci_workflows", gaps)
+            self.assertIn("sbom_in_ci", gaps)
+            self.assertNotIn("license", gaps)
+
+    def test_non_repo_rejected(self):
+        with self.assertRaises(ValueError):
+            analyze_repo(Path("/nonexistent-path-xyz"))
+
+    def test_fleet_scan(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for i in range(5):
+                make_repo(root, f"repo-{i}", ci=(i % 2 == 0), tests=True)
+            assessments = analyze_fleet(root)
+            self.assertEqual(len(assessments), 5)
+
+
+class TestReportGenerator(unittest.TestCase):
+    def _assessments(self):
+        with tempfile.TemporaryDirectory() as d:
+            self._tmp = d
+            return [analyze_repo(make_repo(Path(d), f"r{i}", ci=i == 0, tests=True)) for i in range(3)]
+
+    def test_json_report_shape(self):
+        doc = json.loads(render_json(self._assessments(), [Crosswalk.load(CROSSWALK)]))
+        self.assertEqual(doc["schema"], "hummbl-compliance.assessment.v0.1")
+        self.assertEqual(doc["fleet"]["repos_assessed"], 3)
+        self.assertEqual(len(doc["crosswalks"]), 1)
+        self.assertIn("evidence_boundary", doc)
+
+    def test_markdown_matrix(self):
+        md = render_markdown(self._assessments())
+        self.assertIn("| Repo |", md)
+        self.assertIn("## Gap Detail", md)
+        self.assertIn("r0", md)
+
+
+class TestCli(unittest.TestCase):
+    def _env(self):
+        env = dict(**__import__("os").environ)
+        env["PYTHONPATH"] = str(ROOT / "src")
+        return env
+
+    def test_analyze_cli(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "cli-repo", ci=True, tests=True)
+            p = subprocess.run(
+                [sys.executable, "-m", "hummbl_compliance", "analyze", "--repo", str(repo)],
+                capture_output=True, text=True, env=self._env(), timeout=60, check=False,
+            )
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertIn("cli-repo", p.stdout)
+
+    def test_crosswalk_cli(self):
+        p = subprocess.run(
+            [sys.executable, "-m", "hummbl_compliance", "crosswalk", str(FIXTURE)],
+            capture_output=True, text=True, env=self._env(), timeout=60, check=False,
+        )
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("fixture-framework", p.stdout)
+        self.assertIn("4 rows", p.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

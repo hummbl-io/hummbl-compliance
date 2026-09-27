@@ -32,9 +32,11 @@ schemas/
   crosswalks/          # Structured crosswalk data (JSON/YAML)
   controls/            # HUMMBL control catalog
 src/
-  gap_analyzer.py      # Automated gap analysis
-  report_generator.py  # Assessment report generation
-  crosswalk_engine.py  # Framework-to-framework mapping
+  hummbl_compliance/
+    gap_analyzer.py      # Automated gap analysis
+    report_generator.py  # Assessment report generation
+    crosswalk_engine.py  # Framework-to-framework mapping
+    __main__.py          # CLI: python -m hummbl_compliance
 tests/
 examples/
 ```
