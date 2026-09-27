@@ -1,0 +1,71 @@
+[
+  {
+    "profile": "PUBLIC HUMMBL",
+    "status": "PARTIAL",
+    "requirements": [
+      "Open source Apache 2.0 / CC-BY-4.0",
+      "Public repository layout",
+      "SECURITY.md policy",
+      "CI automated test runs"
+    ],
+    "missing": [
+      "SBOM in CI",
+      "Reproducible build instructions",
+      "Standalone threat models"
+    ]
+  },
+  {
+    "profile": "FEDERAL-READY HUMMBL",
+    "status": "IN PROGRESS",
+    "requirements": [
+      "Signed commits on main",
+      "Required PR approvals",
+      "Traceable control matrix",
+      "Provenance attestations"
+    ],
+    "missing": [
+      "Branch protection enforcement across all 20 repos",
+      "In-toto attestation format"
+    ]
+  },
+  {
+    "profile": "CUI-READY HUMMBL",
+    "status": "PENDING",
+    "requirements": [
+      "NIST SP 800-171 controls",
+      "FIPS 140-2 evidence module",
+      "Air-gap execution receipt"
+    ],
+    "missing": [
+      "Completed FIPS cryptographic module paperwork",
+      "Air-gapped lab test execution"
+    ]
+  },
+  {
+    "profile": "DOD-READY HUMMBL",
+    "status": "PENDING",
+    "requirements": [
+      "CMMC 2.0 Level 2 certification",
+      "RMF documentation package",
+      "DoD Zero Trust compliance",
+      "Dual-party control"
+    ],
+    "missing": [
+      "Third-party C3PAO assessment",
+      "Defense assurance product receipts"
+    ]
+  },
+  {
+    "profile": "DISCONNECTED HUMMBL",
+    "status": "PARTIAL",
+    "requirements": [
+      "Zero external telemetry calls",
+      "Standard library only architecture",
+      "Air-gapped local execution",
+      "Cryptographic local receipts"
+    ],
+    "missing": [
+      "Formal Level 2-5 proof track execution documentation"
+    ]
+  }
+]

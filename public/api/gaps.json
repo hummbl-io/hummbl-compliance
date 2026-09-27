@@ -1,0 +1,147 @@
+[
+  {
+    "id": "GAP-1",
+    "title": "SBOM generation not wired into CI",
+    "classification": "SUPPLY_CHAIN",
+    "standards": [
+      "NIST SSDF SP 800-218 (PS.3.1)",
+      "EO 14028",
+      "CMMC 2.0 (CM.2.137)",
+      "SLSA L2"
+    ],
+    "mandatory": true,
+    "effort": "Medium",
+    "current_state": "The sbom-generate skill exists but is not invoked by default PR pipelines.",
+    "remediation": "Add an sbom.yml workflow to all core repos generating SPDX / CycloneDX attestations."
+  },
+  {
+    "id": "GAP-2",
+    "title": "Commit signing absent on 17/20 core repos",
+    "classification": "SECURITY",
+    "standards": [
+      "NIST SSDF SP 800-218 (PS.1.1)",
+      "SLSA Build L2",
+      "NIST SP 800-53 (AU-10)",
+      "CMMC 2.0 (AU.2.3.2)"
+    ],
+    "mandatory": true,
+    "effort": "Low-Medium",
+    "current_state": "Only hummbl-transparency, hummbl-foundry, hummbl-cli have signed commits.",
+    "remediation": "Configure GPG / SSH signing for hummbl-agent and hummbl-dev service accounts."
+  },
+  {
+    "id": "GAP-3",
+    "title": "Branch protection lacks required reviews on 19/20 repos",
+    "classification": "AUTHORITY",
+    "standards": [
+      "NIST SSDF SP 800-218 (PW.7.1)",
+      "NIST SP 800-53 (CM-3)",
+      "CMMC 2.0 (CM.2.3.1)"
+    ],
+    "mandatory": true,
+    "effort": "Low",
+    "current_state": "Only hummbl-security-auditor enforces required reviews. 19/20 allow solo merges.",
+    "remediation": "Enable required_pull_request_reviews with minimum 1 non-author approval on main."
+  },
+  {
+    "id": "GAP-4",
+    "title": "Automated compliance analysis tooling implementation",
+    "classification": "EVIDENCE",
+    "standards": [
+      "NIST AI RMF (GOVERN 5)",
+      "ISO 42001 (clause 6.1)",
+      "EU AI Act (Art. 11)"
+    ],
+    "mandatory": false,
+    "effort": "High",
+    "current_state": "Gap analyzer, crosswalk engine, and report generator defined in spec.",
+    "remediation": "Ship edge static analyzer and JSON CDN endpoints for real-time compliance checks."
+  },
+  {
+    "id": "GAP-5",
+    "title": "No reproducible build documentation",
+    "classification": "REPRODUCIBILITY",
+    "standards": [
+      "SLSA Build L3",
+      "NIST SSDF SP 800-218 (PW.6.1)",
+      "in-toto"
+    ],
+    "mandatory": true,
+    "effort": "Low (stdlib) / Medium (deps)",
+    "current_state": "Zero repos document pinned reproducible builds or lockfile hash verification.",
+    "remediation": "Add BUILD.md detailing pinned toolchain, zero runtime dependency guarantees, and verification commands."
+  },
+  {
+    "id": "GAP-6",
+    "title": "No standalone threat model documents",
+    "classification": "SECURITY",
+    "standards": [
+      "NIST SP 800-53 (RA-3)",
+      "NIST SSDF SP 800-218 (PO.5.1)",
+      "DoD RMF Step 3"
+    ],
+    "mandatory": true,
+    "effort": "Medium",
+    "current_state": "Threat models referenced across docs, but lacking dedicated THREAT_MODEL.md files.",
+    "remediation": "Create docs/threat-model.md per repo covering assets, adversaries, boundaries, and STRIDE mitigations."
+  },
+  {
+    "id": "GAP-7",
+    "title": "Air-gap proof track not executed",
+    "classification": "DDIL_READINESS",
+    "standards": [
+      "DoD RMF CIN Overlay",
+      "NIST SP 800-53 (SC-7)",
+      "DISA SRG IL4/IL5"
+    ],
+    "mandatory": true,
+    "effort": "Medium",
+    "current_state": "DFARS test plan and Level 0-5 definitions exist; offline execution receipts pending.",
+    "remediation": "Disconnect reference runner from network, execute test suites, verify zero egress calls, emit receipt."
+  },
+  {
+    "id": "GAP-8",
+    "title": "No provenance attestations (SLSA/in-toto/Sigstore)",
+    "classification": "SUPPLY_CHAIN",
+    "standards": [
+      "SLSA Build L2+",
+      "in-toto",
+      "Sigstore cosign",
+      "EO 14028"
+    ],
+    "mandatory": true,
+    "effort": "Medium",
+    "current_state": "SLSA and Sigstore referenced in research docs but not emitted on release artifacts.",
+    "remediation": "Attach slsa-github-generator and cosign signatures to GitHub release assets."
+  },
+  {
+    "id": "GAP-9",
+    "title": "FIPS 140-2 evidence template not completed",
+    "classification": "CRYPTOGRAPHY",
+    "standards": [
+      "FIPS 140-2 / 140-3",
+      "NIST SP 800-53 (SC-13)",
+      "CMMC 2.0 (SC.3.1.1)"
+    ],
+    "mandatory": true,
+    "effort": "Low-Medium",
+    "current_state": "272-line template exists with placeholder values for HMAC-SHA256 bus signing.",
+    "remediation": "Complete template for hummbl-bus HMAC-SHA256 cryptographic module."
+  },
+  {
+    "id": "GAP-10",
+    "title": "Standards crosswalk is a proposal, not a traceable control matrix",
+    "classification": "INTEROPERABILITY",
+    "standards": [
+      "NIST AI RMF",
+      "NIST SSDF",
+      "NIST SP 800-171",
+      "CMMC 2.0",
+      "ISO 42001"
+    ],
+    "mandatory": true,
+    "effort": "High",
+    "current_state": "Standards crosswalk v0.1 maps 8 capabilities; traceable control matrix needed.",
+    "remediation": "Build structured JSONL crosswalk chaining REQUIREMENT -> CONTROL -> TEST -> EVIDENCE."
+  }
+]

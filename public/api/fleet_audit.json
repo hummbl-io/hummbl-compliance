@@ -1,0 +1,192 @@
+[
+  {
+    "repo": "hummbl-governance",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": true,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-bus",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-agent",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": true,
+    "tests": true,
+    "offline": true,
+    "provenance": true
+  },
+  {
+    "repo": "mcp-server",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": true,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-library",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-clp",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "base120",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": true,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-transparency",
+    "sbom": false,
+    "signed_commits": true,
+    "reviews": false,
+    "release": true,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "arbiter",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": true,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "governed-compression",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": true,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-security-auditor",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": true,
+    "release": false,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-compliance",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-framework-crosswalks",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": false,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-agent-sdk",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-foundry",
+    "sbom": false,
+    "signed_commits": true,
+    "reviews": false,
+    "release": false,
+    "tests": false,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-cli",
+    "sbom": false,
+    "signed_commits": true,
+    "reviews": false,
+    "release": false,
+    "tests": false,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-eval",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "hummbl-quality",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": true,
+    "offline": false,
+    "provenance": false
+  },
+  {
+    "repo": "apex-nexus",
+    "sbom": false,
+    "signed_commits": false,
+    "reviews": false,
+    "release": false,
+    "tests": true,
+    "offline": true,
+    "provenance": true
+  }
+]

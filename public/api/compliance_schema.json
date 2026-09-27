@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HUMMBL Compliance Evidence Record",
+  "type": "object",
+  "required": [
+    "repo",
+    "control_id",
+    "framework",
+    "status",
+    "evidence_path",
+    "verified_at"
+  ],
+  "properties": {
+    "repo": {
+      "type": "string"
+    },
+    "control_id": {
+      "type": "string"
+    },
+    "framework": {
+      "type": "string",
+      "enum": [
+        "NIST-AI-RMF",
+        "NIST-SSDF",
+        "CMMC-2.0",
+        "ISO-42001",
+        "EU-AI-ACT",
+        "HIPAA"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "COMPLIANT",
+        "PARTIAL",
+        "NON_COMPLIANT",
+        "NOT_APPLICABLE"
+      ]
+    },
+    "evidence_path": {
+      "type": "string"
+    },
+    "verified_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}
