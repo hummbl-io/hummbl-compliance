@@ -4,7 +4,7 @@
 **Module ID**: hummbl-bus-hmac-sha256
 **Module Name**: hummbl-bus message signing subsystem
 **Module Version**: git SHA `085e19612b834cae0e8200deba587718ee0f5ad9` (hummbl-io/hummbl-bus)
-**Vendor / Manufacturer**: HUMMBL, LLC (open source)
+**Vendor / Manufacturer**: HUMMBL (open source)
 **Assessment Date**: 2026-09-22
 **Assessor**: devin (agent) — code-level assessment, not CMVP laboratory testing
 

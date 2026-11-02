@@ -2,7 +2,7 @@
   "framework_name": "traceable-control-matrix",
   "framework_version": "v0.1",
   "created_at": "2026-09-22T00:00:00Z",
-  "owner": "HUMMBL, LLC",
+  "owner": "HUMMBL",
   "status": "candidate",
   "description": "Traceable control matrix: 9 HUMMBL governance primitives mapped to NIST AI RMF, NIST SSDF SP 800-218, NIST SP 800-53, CMMC 2.0, ISO 42001, EU AI Act \u2014 with implementation, test, result, and evidence chain per REQUIREMENT->CONTROL->IMPLEMENTATION->TEST->RESULT->EVIDENCE.",
   "primitives": [
