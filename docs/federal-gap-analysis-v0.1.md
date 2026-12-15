@@ -68,7 +68,7 @@ These were verified by reading the actual files:
 
 14. **Container scan skill** — `agents/skills/container-scan/SKILL.md` — scans Docker/OCI images with optional SBOM output. Status: skill exists, not wired into CI.
 
-15. **Krineia** — `hummbl-io/krineia` — cryptographic receipt system for skill invocations (4538KB repo). Status: exists, not mapped to SLSA/in-toto/Sigstore.
+15. **Krineia** — `hummbl-io/krineia` (internal repo — fleet members only) — cryptographic receipt system for skill invocations (4538KB repo). Status: exists, not mapped to SLSA/in-toto/Sigstore.
 
 ---
 

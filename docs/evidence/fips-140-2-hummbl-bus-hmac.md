@@ -3,7 +3,7 @@
 **Compliance Domain**: FIPS 140-2 (Security Requirements for Cryptographic Modules)
 **Module ID**: hummbl-bus-hmac-sha256
 **Module Name**: hummbl-bus message signing subsystem
-**Module Version**: git SHA `085e19612b834cae0e8200deba587718ee0f5ad9` (hummbl-io/hummbl-bus)
+**Module Version**: git SHA `085e19612b834cae0e8200deba587718ee0f5ad9` (hummbl-io/hummbl-bus) (internal repo — fleet members only)
 **Vendor / Manufacturer**: HUMMBL (open source)
 **Assessment Date**: 2026-09-22
 **Assessor**: devin (agent) — code-level assessment, not CMVP laboratory testing
@@ -305,7 +305,7 @@ package)
 | Check | Question | Status |
 |-------|----------|--------|
 | **Observed Directly** | Was this evidence collected by direct observation, not inferred or reported secondhand? | [x] YES — direct source inspection of `message_signing.py`, `bus_manager.py`, `bridge_server.py`, `tests/test_message_signing.py` at SHA `085e196` |
-| **Source Reliability** | Is the primary source documented and reachable? | [x] PRIMARY — hummbl-io/hummbl-bus source at pinned SHA |
+| **Source Reliability** | Is the primary source documented and reachable? | [x] PRIMARY — hummbl-io/hummbl-bus (internal repo — fleet members only) source at pinned SHA |
 | **Cross-Referenced** | Has this finding been confirmed by a second independent method or assessor? | [ ] NO — single-assessor code review; test-suite pass (734 tests, air-gap receipt) corroborates function but not compliance |
 | **Doubt Noted** | Are there any assumptions, gaps, or reasons to doubt this evidence? | [x] MINOR — key-at-rest storage detail depends on deployment config not fully visible from source; assessment covers the code path, not any specific deployment |
 | **HMAC Verified** | Is the evidence integrity protected by HMAC-SHA256 or equivalent? | [ ] NO — git-commit integrity only |
