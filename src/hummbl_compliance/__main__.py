@@ -40,19 +40,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        if args.command == "analyze":
-            assessments = [analyze_repo(r) for r in args.repo]
+        if args.command in ("analyze", "fleet"):
+            if args.command == "analyze":
+                assessments = [analyze_repo(r) for r in args.repo]
+            else:
+                assessments = analyze_fleet(args.root)
+                if not assessments:
+                    print(f"no repository checkouts under {args.root}", file=sys.stderr)
+                    return 2
             for a in assessments:
-                print(f"{a.repo}: {a.coverage:.0%} controls present; gaps: {', '.join(c.control for c in a.gaps) or 'none'}")
-            return 0
-
-        if args.command == "fleet":
-            assessments = analyze_fleet(args.root)
-            if not assessments:
-                print(f"no repository checkouts under {args.root}", file=sys.stderr)
-                return 2
-            for a in assessments:
-                print(f"{a.repo}: {a.coverage:.0%} controls present; gaps: {', '.join(c.control for c in a.gaps) or 'none'}")
+                gaps = ", ".join(c.control for c in a.gaps) or "none"
+                unassessed = ", ".join(a.unassessed) or "none"
+                print(f"{a.repo}: {a.coverage:.0%} local artifact checks matched; gaps: {gaps}; unassessed: {unassessed}")
             return 0
 
         if args.command == "crosswalk":

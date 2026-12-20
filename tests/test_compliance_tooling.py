@@ -85,6 +85,38 @@ class TestGapAnalyzer(unittest.TestCase):
             for expected in ("license", "security_policy", "agent_instructions", "gitattributes", "ci_workflows", "test_suite", "sbom_in_ci"):
                 self.assertIn(expected, present)
 
+    def test_full_local_coverage_still_needs_host_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "example", ci=True, tests=True)
+            (repo / "threat-model.md").touch()
+            (repo / "reproducible-build.md").touch()
+            workflow = repo / ".github" / "workflows" / "release.yml"
+            workflow.write_text(
+                "# release, offline tests, provenance, signed commits, required reviews\n",
+                encoding="utf-8",
+            )
+            assessment = analyze_repo(repo)
+
+        self.assertEqual(assessment.coverage, 1.0)
+        self.assertEqual(assessment.gaps, [])
+        expected = ["required_signed_commits", "required_reviews"]
+        self.assertEqual(assessment.unassessed, expected)
+        self.assertTrue(set(expected).isdisjoint(c.control for c in assessment.controls))
+        report = json.loads(render_json([assessment]))
+        self.assertEqual(report["repos"][0]["unassessed"], expected)
+        self.assertEqual(report["fleet"]["mean_coverage"], 1.0)
+        markdown = render_markdown([assessment])
+        self.assertIn("## Unassessed controls", markdown)
+        self.assertIn("- example: `required_signed_commits`, `required_reviews`", markdown)
+
+    def test_checkout_location_is_not_threat_model_evidence(self):
+        with tempfile.TemporaryDirectory(prefix="threat-") as d:
+            repo = make_repo(Path(d), "project")
+            self.assertIn("threat_model_doc", {c.control for c in analyze_repo(repo).gaps})
+            (repo / "threats").mkdir()
+            (repo / "threats" / "overview.md").touch()
+            self.assertNotIn("threat_model_doc", {c.control for c in analyze_repo(repo).gaps})
+
     def test_sparse_repo_reports_gaps(self):
         with tempfile.TemporaryDirectory() as d:
             repo = make_repo(Path(d), "sparse-repo")
@@ -93,6 +125,8 @@ class TestGapAnalyzer(unittest.TestCase):
             self.assertIn("ci_workflows", gaps)
             self.assertIn("sbom_in_ci", gaps)
             self.assertNotIn("license", gaps)
+            self.assertEqual(a.unassessed, ["required_signed_commits", "required_reviews"])
+            self.assertTrue(gaps.isdisjoint(a.unassessed))
 
     def test_non_repo_rejected(self):
         with self.assertRaises(ValueError):
@@ -142,6 +176,26 @@ class TestCli(unittest.TestCase):
             )
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertIn("cli-repo", p.stdout)
+            self.assertIn("unassessed: required_signed_commits, required_reviews", p.stdout)
+
+    def test_current_directory_has_a_report_label(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "named-project")
+            p = subprocess.run(
+                [sys.executable, "-m", "hummbl_compliance", "report", "--repo", ".", "--format", "json"],
+                capture_output=True, text=True, cwd=repo, env=self._env(), timeout=60, check=True,
+            )
+            self.assertEqual(json.loads(p.stdout)["repos"][0]["repo"], repo.name)
+
+    def test_fleet_cli_reports_host_checks_for_each_checkout(self):
+        with tempfile.TemporaryDirectory() as d:
+            make_repo(Path(d), "one")
+            make_repo(Path(d), "two", ci=True)
+            p = subprocess.run(
+                [sys.executable, "-m", "hummbl_compliance", "fleet", "--root", d],
+                capture_output=True, text=True, env=self._env(), timeout=60, check=True,
+            )
+            self.assertEqual(p.stdout.count("unassessed: required_signed_commits, required_reviews"), 2)
 
     def test_crosswalk_cli(self):
         p = subprocess.run(

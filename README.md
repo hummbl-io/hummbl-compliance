@@ -8,6 +8,27 @@ The canonical mapping between HUMMBL's governance controls and major compliance 
 
 **Extraction status: BUILD FROM SKILLS** -- The mapping logic exists in Claude Code skills. This repo formalizes the crosswalks as structured data and provides tooling for gap analysis and remediation planning.
 
+## Interpret a local assessment
+
+Run from the repository root with Python 3.11 or later.
+
+```bash
+PYTHONPATH=src python -m hummbl_compliance analyze --repo .
+PYTHONPATH=src python -m hummbl_compliance report --repo . --format json
+```
+
+The [local analyzer](src/hummbl_compliance/gap_analyzer.py) looks for files
+and text matches. Coverage counts the local checks with a match. A gap means
+the analyzer found no match. A workflow reference alone cannot establish that
+the workflow ran successfully.
+
+The [signing and review checks](docs/federal-gap-analysis-v0.1.md) (GAP-2 and
+GAP-3) require evidence from the repository host. Local assessments list
+`required_signed_commits` and `required_reviews` under `unassessed` in each
+JSON repository record. Both are excluded from coverage and gaps, even at
+100% local coverage. Check effective rules for the target branch separately
+before claiming enforcement.
+
 ## Supported Frameworks
 
 | Framework | Status | Scope |

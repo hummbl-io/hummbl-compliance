@@ -19,6 +19,7 @@ def _assessment_dict(a: RepoAssessment) -> dict:
         "coverage": round(a.coverage, 3),
         "controls": [asdict(c) for c in a.controls],
         "gaps": [c.control for c in a.gaps],
+        "unassessed": a.unassessed,
     }
 
 
@@ -32,7 +33,8 @@ def render_json(
         "generated_at": datetime.now(UTC).isoformat(),
         "evidence_boundary": (
             "Presence evidence only — artifact existence, not correctness, "
-            "execution status, or sufficiency. Claims require source citation."
+            "execution status, or sufficiency. Coverage excludes unassessed controls. "
+            "Claims require source citation."
         ),
         "crosswalks": [c.summary() for c in crosswalks] if crosswalks else [],
         "repos": [_assessment_dict(a) for a in assessments],
@@ -66,6 +68,13 @@ def render_markdown(
         ),
         "",
     ]
+    if any(a.unassessed for a in assessments):
+        lines += ["## Unassessed controls", "", "Excluded from coverage and gaps.", ""]
+        for a in assessments:
+            if a.unassessed:
+                names = ", ".join(f"`{name}`" for name in a.unassessed)
+                lines.append(f"- {a.repo}: {names}")
+        lines.append("")
     if crosswalks:
         lines += ["## Crosswalk Inputs", "", "| Framework | Rows | Source refs | Primitives | Gap rows |", "|---|---|---|---|---|"]
         for c in crosswalks:

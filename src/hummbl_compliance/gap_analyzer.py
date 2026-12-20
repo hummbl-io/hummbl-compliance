@@ -1,10 +1,11 @@
 """Repo-state gap analysis against the federal readiness control matrix.
 
 Controls derive from docs/federal-gap-analysis-v0.1.md (GAP-1..GAP-10):
-SBOM in CI, signed commits, required reviews, releases, tests, offline tests,
+SBOM in CI, releases, tests, offline tests,
 provenance attestations, threat model, reproducible builds, plus the base
 hygiene floor (LICENSE, SECURITY.md, AGENTS.md/CLAUDE.md, .gitattributes).
 
+Signing and review enforcement require separate evidence from the host.
 Presence evidence only: a workflow file mentioning SBOM is reported as
 ``present`` — whether it actually runs is a separate (CI-executed) check.
 """
@@ -29,6 +30,7 @@ class RepoAssessment:
     repo: str
     path: str
     controls: list[ControlResult]
+    unassessed: list[str] = field(default_factory=list)
 
     @property
     def gaps(self) -> list[ControlResult]:
@@ -89,7 +91,7 @@ def analyze_repo(path: str | Path, repo_name: str | None = None) -> RepoAssessme
     root = Path(path)
     if not root.is_dir():
         raise ValueError(f"not a repository checkout: {root}")
-    repo = repo_name or root.name
+    repo = repo_name or root.name or root.resolve().name or str(root)
     workflows = _workflows(root)
     controls: list[ControlResult] = []
 
@@ -114,7 +116,7 @@ def analyze_repo(path: str | Path, repo_name: str | None = None) -> RepoAssessme
     controls.append(ControlResult("provenance_attestation", bool(prov), prov, "workflow reference to provenance/signing attestation"))
 
     docs = _doc_tree(root)
-    tm = [str(p.relative_to(root)) for p in docs if "threat" in p.name.lower() or "threat" in str(p.parent).lower()]
+    tm = [str(rel) for rel in (p.relative_to(root) for p in docs) if "threat" in str(rel).lower()]
     controls.append(ControlResult("threat_model_doc", bool(tm), tm))
 
     repro = [str(p.relative_to(root)) for p in docs if "reproduc" in p.name.lower()]
@@ -125,7 +127,12 @@ def analyze_repo(path: str | Path, repo_name: str | None = None) -> RepoAssessme
     release = _grep_files(r"release|tag_name|gh release|softprops/action-gh-release", workflows)
     controls.append(ControlResult("release_automation", bool(release), release))
 
-    return RepoAssessment(repo=repo, path=str(root), controls=controls)
+    return RepoAssessment(
+        repo=repo,
+        path=str(root),
+        controls=controls,
+        unassessed=["required_signed_commits", "required_reviews"],
+    )
 
 
 def analyze_fleet(root: str | Path, pattern: str = "*") -> list[RepoAssessment]:
