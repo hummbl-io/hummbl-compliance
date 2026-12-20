@@ -117,6 +117,56 @@ class TestGapAnalyzer(unittest.TestCase):
             (repo / "threats" / "overview.md").touch()
             self.assertNotIn("threat_model_doc", {c.control for c in analyze_repo(repo).gaps})
 
+    def test_external_links_are_not_checkout_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "project")
+            external = Path(d) / "other"
+            external.mkdir()
+            (external / "notes.md").write_text("reproducible build", encoding="utf-8")
+            (external / "test_other.py").touch()
+            (external / "ci.yml").write_text("# syft", encoding="utf-8")
+            (repo / ".github").mkdir()
+            (repo / "SECURITY.md").unlink()
+            try:
+                (repo / "threats").symlink_to(external, target_is_directory=True)
+                (repo / ".github" / "workflows").symlink_to(external, target_is_directory=True)
+                (repo / "SECURITY.md").symlink_to(external / "notes.md")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            gaps = {c.control for c in analyze_repo(repo).gaps}
+            expected = {"threat_model_doc", "reproducible_build_doc", "test_suite",
+                        "ci_workflows", "sbom_in_ci", "security_policy"}
+            self.assertTrue(expected <= gaps, expected - gaps)
+
+    def test_local_file_link_is_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "project")
+            (repo / "notes.md").touch()
+            try:
+                (repo / "threat-model.md").symlink_to("notes.md")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            checks = {c.control: c for c in analyze_repo(repo).controls}
+            self.assertEqual(checks["threat_model_doc"].evidence, ["threat-model.md"])
+
+    def test_linked_checkout_skips_aliases_and_ignored_targets(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "project", ci=True)
+            link = Path(d) / "checkout"
+            (repo / ".git" / "notes.md").touch()
+            try:
+                link.symlink_to(repo, target_is_directory=True)
+                (repo / "again").symlink_to(repo, target_is_directory=True)
+                (repo / "threat.md").symlink_to(".git/notes.md")
+                (repo / "reproducible.md").symlink_to("missing.md")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            checks = {c.control: c for c in analyze_repo(link).controls}
+            self.assertTrue(checks["sbom_in_ci"].present)
+            self.assertEqual(checks["security_policy"].evidence, ["SECURITY.md"])
+            self.assertFalse(checks["threat_model_doc"].present)
+            self.assertFalse(checks["reproducible_build_doc"].present)
+
     def test_sparse_repo_reports_gaps(self):
         with tempfile.TemporaryDirectory() as d:
             repo = make_repo(Path(d), "sparse-repo")

@@ -22,6 +22,12 @@ and text matches. Coverage counts the local checks with a match. A gap means
 the analyzer found no match. A workflow reference alone cannot establish that
 the workflow ran successfully.
 
+Assess a stable checkout. The analyzer accepts a linked checkout root and
+counts a linked file only when its target is inside the checkout and outside
+ignored directories. It skips directory links below the root, so a linked
+directory cannot supply additional evidence. See the
+[checkout tests](tests/test_compliance_tooling.py).
+
 The [signing and review checks](docs/federal-gap-analysis-v0.1.md) (GAP-2 and
 GAP-3) require evidence from the repository host. Local assessments list
 `required_signed_commits` and `required_reviews` under `unassessed` in each
