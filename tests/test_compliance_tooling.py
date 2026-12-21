@@ -85,6 +85,88 @@ class TestGapAnalyzer(unittest.TestCase):
             for expected in ("license", "security_policy", "agent_instructions", "gitattributes", "ci_workflows", "test_suite", "sbom_in_ci"):
                 self.assertIn(expected, present)
 
+    def test_full_local_coverage_still_needs_host_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "example", ci=True, tests=True)
+            (repo / "threat-model.md").touch()
+            (repo / "reproducible-build.md").touch()
+            workflow = repo / ".github" / "workflows" / "release.yml"
+            workflow.write_text(
+                "# release, offline tests, provenance, signed commits, required reviews\n",
+                encoding="utf-8",
+            )
+            assessment = analyze_repo(repo)
+
+        self.assertEqual(assessment.coverage, 1.0)
+        self.assertEqual(assessment.gaps, [])
+        expected = ["required_signed_commits", "required_reviews"]
+        self.assertEqual(assessment.unassessed, expected)
+        self.assertTrue(set(expected).isdisjoint(c.control for c in assessment.controls))
+        report = json.loads(render_json([assessment]))
+        self.assertEqual(report["repos"][0]["unassessed"], expected)
+        self.assertEqual(report["fleet"]["mean_coverage"], 1.0)
+        markdown = render_markdown([assessment])
+        self.assertIn("## Unassessed controls", markdown)
+        self.assertIn("- example: `required_signed_commits`, `required_reviews`", markdown)
+
+    def test_checkout_location_is_not_threat_model_evidence(self):
+        with tempfile.TemporaryDirectory(prefix="threat-") as d:
+            repo = make_repo(Path(d), "project")
+            self.assertIn("threat_model_doc", {c.control for c in analyze_repo(repo).gaps})
+            (repo / "threats").mkdir()
+            (repo / "threats" / "overview.md").touch()
+            self.assertNotIn("threat_model_doc", {c.control for c in analyze_repo(repo).gaps})
+
+    def test_external_links_are_not_checkout_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "project")
+            external = Path(d) / "other"
+            external.mkdir()
+            (external / "notes.md").write_text("reproducible build", encoding="utf-8")
+            (external / "test_other.py").touch()
+            (external / "ci.yml").write_text("# syft", encoding="utf-8")
+            (repo / ".github").mkdir()
+            (repo / "SECURITY.md").unlink()
+            try:
+                (repo / "threats").symlink_to(external, target_is_directory=True)
+                (repo / ".github" / "workflows").symlink_to(external, target_is_directory=True)
+                (repo / "SECURITY.md").symlink_to(external / "notes.md")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            gaps = {c.control for c in analyze_repo(repo).gaps}
+            expected = {"threat_model_doc", "reproducible_build_doc", "test_suite",
+                        "ci_workflows", "sbom_in_ci", "security_policy"}
+            self.assertTrue(expected <= gaps, expected - gaps)
+
+    def test_local_file_link_is_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "project")
+            (repo / "notes.md").touch()
+            try:
+                (repo / "threat-model.md").symlink_to("notes.md")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            checks = {c.control: c for c in analyze_repo(repo).controls}
+            self.assertEqual(checks["threat_model_doc"].evidence, ["threat-model.md"])
+
+    def test_linked_checkout_skips_aliases_and_ignored_targets(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "project", ci=True)
+            link = Path(d) / "checkout"
+            (repo / ".git" / "notes.md").touch()
+            try:
+                link.symlink_to(repo, target_is_directory=True)
+                (repo / "again").symlink_to(repo, target_is_directory=True)
+                (repo / "threat.md").symlink_to(".git/notes.md")
+                (repo / "reproducible.md").symlink_to("missing.md")
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"symlinks unavailable: {exc}")
+            checks = {c.control: c for c in analyze_repo(link).controls}
+            self.assertTrue(checks["sbom_in_ci"].present)
+            self.assertEqual(checks["security_policy"].evidence, ["SECURITY.md"])
+            self.assertFalse(checks["threat_model_doc"].present)
+            self.assertFalse(checks["reproducible_build_doc"].present)
+
     def test_sparse_repo_reports_gaps(self):
         with tempfile.TemporaryDirectory() as d:
             repo = make_repo(Path(d), "sparse-repo")
@@ -93,6 +175,8 @@ class TestGapAnalyzer(unittest.TestCase):
             self.assertIn("ci_workflows", gaps)
             self.assertIn("sbom_in_ci", gaps)
             self.assertNotIn("license", gaps)
+            self.assertEqual(a.unassessed, ["required_signed_commits", "required_reviews"])
+            self.assertTrue(gaps.isdisjoint(a.unassessed))
 
     def test_non_repo_rejected(self):
         with self.assertRaises(ValueError):
@@ -142,6 +226,26 @@ class TestCli(unittest.TestCase):
             )
             self.assertEqual(p.returncode, 0, p.stderr)
             self.assertIn("cli-repo", p.stdout)
+            self.assertIn("unassessed: required_signed_commits, required_reviews", p.stdout)
+
+    def test_current_directory_has_a_report_label(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = make_repo(Path(d), "named-project")
+            p = subprocess.run(
+                [sys.executable, "-m", "hummbl_compliance", "report", "--repo", ".", "--format", "json"],
+                capture_output=True, text=True, cwd=repo, env=self._env(), timeout=60, check=True,
+            )
+            self.assertEqual(json.loads(p.stdout)["repos"][0]["repo"], repo.name)
+
+    def test_fleet_cli_reports_host_checks_for_each_checkout(self):
+        with tempfile.TemporaryDirectory() as d:
+            make_repo(Path(d), "one")
+            make_repo(Path(d), "two", ci=True)
+            p = subprocess.run(
+                [sys.executable, "-m", "hummbl_compliance", "fleet", "--root", d],
+                capture_output=True, text=True, env=self._env(), timeout=60, check=True,
+            )
+            self.assertEqual(p.stdout.count("unassessed: required_signed_commits, required_reviews"), 2)
 
     def test_crosswalk_cli(self):
         p = subprocess.run(

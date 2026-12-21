@@ -1,10 +1,11 @@
 """Repo-state gap analysis against the federal readiness control matrix.
 
 Controls derive from docs/federal-gap-analysis-v0.1.md (GAP-1..GAP-10):
-SBOM in CI, signed commits, required reviews, releases, tests, offline tests,
+SBOM in CI, releases, tests, offline tests,
 provenance attestations, threat model, reproducible builds, plus the base
 hygiene floor (LICENSE, SECURITY.md, AGENTS.md/CLAUDE.md, .gitattributes).
 
+Signing and review enforcement require separate evidence from the host.
 Presence evidence only: a workflow file mentioning SBOM is reported as
 ``present`` — whether it actually runs is a separate (CI-executed) check.
 """
@@ -29,6 +30,7 @@ class RepoAssessment:
     repo: str
     path: str
     controls: list[ControlResult]
+    unassessed: list[str] = field(default_factory=list)
 
     @property
     def gaps(self) -> list[ControlResult]:
@@ -37,15 +39,6 @@ class RepoAssessment:
     @property
     def coverage(self) -> float:
         return len([c for c in self.controls if c.present]) / len(self.controls) if self.controls else 0.0
-
-
-def _has(root: Path, *names: str) -> list[str]:
-    return [n for n in names if (root / n).exists()]
-
-
-def _workflows(root: Path) -> list[Path]:
-    wf = root / ".github" / "workflows"
-    return sorted(wf.glob("*.y*ml")) if wf.is_dir() else []
 
 
 def _grep_files(pattern: str, files: list[Path]) -> list[str]:
@@ -64,24 +57,37 @@ _SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "dist", "build", "__pycac
 
 
 def _walk(root: Path) -> list[Path]:
-    """Bounded tree walk — skips dependency/build/vendor dirs."""
+    """Collect evidence once, without traversing directory aliases."""
+    base = root.resolve(strict=True)
     out = []
     stack = [root]
     while stack:
         current = stack.pop()
         try:
-            for entry in current.iterdir():
-                if entry.is_dir() and entry.name not in _SKIP_DIRS:
-                    stack.append(entry)
-                elif entry.is_file():
-                    out.append(entry)
-        except OSError:
+            # Skip directory symlinks and junctions, including cycles. The
+            # caller may have selected the checkout itself through a link.
+            if current.resolve(strict=True) != base / current.relative_to(root):
+                continue
+            entries = list(current.iterdir())
+        except (OSError, RuntimeError):
             continue
+        for entry in entries:
+            try:
+                if entry.is_dir():
+                    if entry.name not in _SKIP_DIRS:
+                        stack.append(entry)
+                elif entry.is_file():
+                    if entry.is_symlink():
+                        target = entry.resolve(strict=True)
+                        if not target.is_relative_to(base):
+                            continue
+                        if _SKIP_DIRS.intersection(target.relative_to(base).parts[:-1]):
+                            continue
+                    out.append(entry)
+            except (OSError, RuntimeError):
+                # A missing or cyclic link should not hide sibling evidence.
+                continue
     return out
-
-
-def _doc_tree(root: Path) -> list[Path]:
-    return [p for p in _walk(root) if p.suffix.lower() in (".md", ".txt", ".yaml", ".yml", ".toml", ".json")]
 
 
 def analyze_repo(path: str | Path, repo_name: str | None = None) -> RepoAssessment:
@@ -89,19 +95,27 @@ def analyze_repo(path: str | Path, repo_name: str | None = None) -> RepoAssessme
     root = Path(path)
     if not root.is_dir():
         raise ValueError(f"not a repository checkout: {root}")
-    repo = repo_name or root.name
-    workflows = _workflows(root)
+    repo = repo_name or root.name or root.resolve().name or str(root)
+    files = _walk(root)
+    file_set = set(files)
+    workflow_dir = root / ".github" / "workflows"
+    workflows = sorted(p for p in files if p.parent == workflow_dir and p.match("*.y*ml"))
     controls: list[ControlResult] = []
 
-    controls.append(ControlResult("license", bool(ev := _has(root, "LICENSE", "LICENSE.md", "LICENSE-MIT", "LICENSE-APACHE", "COPYING")), ev))
-    controls.append(ControlResult("security_policy", bool(ev := _has(root, "SECURITY.md", "docs/SECURITY.md")), ev))
-    controls.append(ControlResult("agent_instructions", bool(ev := _has(root, "AGENTS.md", "CLAUDE.md", "GEMINI.md")), ev))
-    controls.append(ControlResult("gitattributes", bool(ev := _has(root, ".gitattributes")), ev))
+    named_files = {
+        "license": ("LICENSE", "LICENSE.md", "LICENSE-MIT", "LICENSE-APACHE", "COPYING"),
+        "security_policy": ("SECURITY.md", "docs/SECURITY.md"),
+        "agent_instructions": ("AGENTS.md", "CLAUDE.md", "GEMINI.md"),
+        "gitattributes": (".gitattributes",),
+    }
+    for control, names in named_files.items():
+        evidence = [name for name in names if root / name in file_set]
+        controls.append(ControlResult(control, bool(evidence), evidence))
 
     ci = bool(workflows)
     controls.append(ControlResult("ci_workflows", ci, [w.name for w in workflows]))
 
-    test_files = [p for p in _walk(root) if p.name.startswith("test_") and p.suffix == ".py"]
+    test_files = [p for p in files if p.name.startswith("test_") and p.suffix == ".py"]
     controls.append(ControlResult("test_suite", bool(test_files), [str(p.relative_to(root)) for p in test_files[:5]]))
 
     offline = _grep_files(r"offline|--offline|no.network|air.?gap", workflows)
@@ -113,8 +127,8 @@ def analyze_repo(path: str | Path, repo_name: str | None = None) -> RepoAssessme
     prov = _grep_files(r"provenance|attest|slsa|sigstore|cosign", workflows)
     controls.append(ControlResult("provenance_attestation", bool(prov), prov, "workflow reference to provenance/signing attestation"))
 
-    docs = _doc_tree(root)
-    tm = [str(p.relative_to(root)) for p in docs if "threat" in p.name.lower() or "threat" in str(p.parent).lower()]
+    docs = [p for p in files if p.suffix.lower() in (".md", ".txt", ".yaml", ".yml", ".toml", ".json")]
+    tm = [str(rel) for rel in (p.relative_to(root) for p in docs) if "threat" in str(rel).lower()]
     controls.append(ControlResult("threat_model_doc", bool(tm), tm))
 
     repro = [str(p.relative_to(root)) for p in docs if "reproduc" in p.name.lower()]
@@ -125,7 +139,12 @@ def analyze_repo(path: str | Path, repo_name: str | None = None) -> RepoAssessme
     release = _grep_files(r"release|tag_name|gh release|softprops/action-gh-release", workflows)
     controls.append(ControlResult("release_automation", bool(release), release))
 
-    return RepoAssessment(repo=repo, path=str(root), controls=controls)
+    return RepoAssessment(
+        repo=repo,
+        path=str(root),
+        controls=controls,
+        unassessed=["required_signed_commits", "required_reviews"],
+    )
 
 
 def analyze_fleet(root: str | Path, pattern: str = "*") -> list[RepoAssessment]:
